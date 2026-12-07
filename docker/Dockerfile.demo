@@ -1,0 +1,26 @@
+# MAD-BA (RAL 2025) headless demo image, layered on the unmodified upstream Dockerfile.
+#
+# Build (from the repo root):
+#   docker build -f Dockerfile -t osrr/rvp-group__mad-ba:upstream .
+#   docker build -f docker/Dockerfile.demo -t osrr/rvp-group__mad-ba:demo .
+# Data (Newer College quad_easy Ouster bag, 10.8 GB, public Google Drive file used by
+# docker_shared/dataset/NewerCollege/quad_easy/bag/download_quad.sh):
+#   cp -r docker_shared <share>     # gt/ and init_tum/ (LOAM) files come from the repo
+#   (the demo script downloads + preprocesses the bag into <share> if it is missing)
+# Run (headless, self-terminating; prints "[demo] RESULT: PASS|FAIL"):
+#   docker run --rm --cpus=3 --name osrr_madba -e ROS_DOMAIN_ID=366 \
+#     -v <share>:/root/share osrr/rvp-group__mad-ba:demo
+# Env: SEQ=quad_easy (default) | spagna ; CONFIG=<path to .config> to override;
+#      ROS master runs on port 11300+ROS_DOMAIN_ID.
+FROM osrr/rvp-group__mad-ba:upstream
+
+ENV OMP_NUM_THREADS=3 TBB_NUM_THREADS=3 MAKEFLAGS=-j3
+SHELL ["/bin/bash", "-c"]
+RUN source /opt/ros/noetic/setup.bash && cd /catkin_ws && \
+    catkin config --extend /opt/ros/noetic && \
+    catkin build -j3 -p1 --no-status -DCMAKE_BUILD_TYPE=Release
+COPY docker/run_demo.sh docker/evaluate.py /opt/demo/
+RUN chmod +x /opt/demo/run_demo.sh
+WORKDIR /catkin_ws
+ENTRYPOINT []
+CMD ["/opt/demo/run_demo.sh"]
